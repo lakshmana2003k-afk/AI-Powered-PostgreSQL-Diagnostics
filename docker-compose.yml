@@ -1,0 +1,19 @@
+# Optional: run PostgreSQL in Docker instead of installing it locally.
+services:
+  postgres:
+    image: postgres:17
+    container_name: pgdiag-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: pgdiag
+    ports:
+      - "5432:5432"
+    command: >
+      postgres -c shared_preload_libraries=pg_stat_statements
+               -c log_lock_waits=on
+               -c track_activity_query_size=4096
+    volumes:
+      - pgdiag-data:/var/lib/postgresql/data
+volumes:
+  pgdiag-data:
