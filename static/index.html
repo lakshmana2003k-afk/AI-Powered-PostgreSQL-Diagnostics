@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PostgreSQL Production Diagnostics</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">◆</span>
+    <div>
+      <h1>PG Diagnostics</h1>
+      <p class="sub">PostgreSQL production diagnostics &amp; incident analysis</p>
+    </div>
+  </div>
+  <div class="status" id="status">
+    <span class="pill" id="pill-db">DB …</span>
+    <span class="pill" id="pill-llm">LLM …</span>
+    <span class="pill" id="pill-safety">Safety …</span>
+  </div>
+  <div class="controls">
+    <label class="toggle"><input type="checkbox" id="auto-refresh" checked> Auto-refresh 5s</label>
+    <button class="btn ghost" id="btn-refresh">Refresh</button>
+    <button class="btn ghost" id="btn-operator">Operator</button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="overview" class="active">Overview</button>
+  <button data-tab="sessions">Sessions</button>
+  <button data-tab="locks">Blocking &amp; Locks</button>
+  <button data-tab="config">Configuration</button>
+  <button data-tab="tables">Tables</button>
+  <button data-tab="analysis">Incident Analysis <span class="ai">AI</span></button>
+  <button data-tab="audit">Audit Log</button>
+</nav>
+
+<main>
+  <div id="banner" class="banner hidden"></div>
+
+  <section id="tab-overview" class="tab active">
+    <div class="kpis" id="kpis"></div>
+    <div class="grid2">
+      <div class="card"><h3>Connection states</h3><div id="conn-states"></div></div>
+      <div class="card"><h3>Server</h3><div id="server-info"></div></div>
+    </div>
+    <div class="card"><h3>Needs attention</h3><div id="attention"></div></div>
+  </section>
+
+  <section id="tab-sessions" class="tab">
+    <div class="toolbar">
+      <label class="toggle"><input type="checkbox" id="show-idle"> Show idle sessions</label>
+      <label class="toggle"><input type="checkbox" id="only-flagged"> Only flagged</label>
+      <input type="search" id="session-filter" placeholder="Filter by user, app, query…">
+    </div>
+    <div class="card flush"><div id="sessions-table"></div></div>
+  </section>
+
+  <section id="tab-locks" class="tab">
+    <div class="card"><h3>Root blockers</h3><p class="muted">Sessions that block others but are not waiting themselves. Fixing these clears the whole chain.</p><div id="root-blockers"></div></div>
+    <div class="card flush"><h3 class="pad">Blocked → blocking pairs <small class="muted">(pg_blocking_pids)</small></h3><div id="blocking-edges"></div></div>
+    <div class="card flush"><h3 class="pad">Lock contention <small class="muted">(pg_locks)</small></h3><div id="lock-contention"></div></div>
+  </section>
+
+  <section id="tab-config" class="tab">
+    <div class="card"><h3>Findings</h3><div id="config-findings"></div></div>
+    <div class="card flush"><h3 class="pad">Key settings</h3><div id="config-settings"></div></div>
+  </section>
+
+  <section id="tab-tables" class="tab">
+    <div class="card flush"><h3 class="pad">Table health <small class="muted">(pg_stat_user_tables)</small></h3><div id="table-health"></div></div>
+  </section>
+
+  <section id="tab-analysis" class="tab">
+    <div class="card">
+      <h3>Analyze current activity</h3>
+      <p>Send a snapshot of waits, session timings, configuration findings and table health to LM Studio.
+        SQL text, role names and table names stay out of the prompt.</p>
+      <button class="btn primary" id="analyze">Analyze snapshot</button>
+      <p class="muted">Reports are advisory. Verify the evidence before acting. No changes are applied.</p>
+    </div>
+    <div id="incident" aria-live="polite"></div>
+  </section>
+
+  <section id="tab-audit" class="tab">
+    <div class="card flush"><h3 class="pad">Authenticated session actions and safety checks</h3><div id="audit-table"></div></div>
+  </section>
+</main>
+
+<!-- Kill dialog -->
+<dialog id="kill-dialog">
+  <form method="dialog" id="kill-form">
+    <h2 id="kill-title">Stop session</h2>
+    <div id="kill-session" class="kv"></div>
+    <fieldset class="modes">
+      <label><input type="radio" name="mode" value="cancel" checked> <b>Cancel</b> query <small>pg_cancel_backend — aborts the running statement, keeps the connection</small></label>
+      <label><input type="radio" name="mode" value="terminate"> <b>Terminate</b> session <small>pg_terminate_backend — closes the connection, rolls back its transaction</small></label>
+    </fieldset>
+    <label>Reason (audit log, min 10 chars)<textarea id="kill-reason" rows="2" required minlength="10"></textarea></label>
+    <div id="kill-checks"></div>
+    <div class="dialog-actions">
+      <button type="button" class="btn ghost" id="kill-cancel">Close</button>
+      <button type="button" class="btn" id="kill-dryrun">Run safety check</button>
+      <button type="button" class="btn danger" id="kill-exec" disabled>Execute</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Operator dialog -->
+<dialog id="op-dialog">
+  <form method="dialog">
+    <h2>Operator credentials</h2>
+    <p class="muted">Stored in this browser tab only (sessionStorage). The API key unlocks diagnostics. Your name is required for session actions.</p>
+    <label>Your name<input id="op-name" autocomplete="name"></label>
+    <label>Admin API key <small class="muted">(ADMIN_API_KEY in .env)</small><input id="op-key" type="password" autocomplete="off"></label>
+    <div class="dialog-actions">
+      <button class="btn ghost" value="cancel">Cancel</button>
+      <button class="btn primary" id="op-save" value="save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
